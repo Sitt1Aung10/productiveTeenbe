@@ -1,0 +1,139 @@
+{
+  "info": {
+    "name": "teen-BE",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base", "value": "http://localhost/teen-BE" },
+    { "key": "email", "value": "" },
+    { "key": "password", "value": "secret1" },
+    { "key": "token", "value": "" },
+    { "key": "postId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Index",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', function () { pm.response.to.have.status(200); });", "pm.test('ok', function () { pm.expect(pm.response.json().ok).to.eql(true); });"] }
+      }],
+      "request": { "method": "GET", "header": [], "url": "{{base}}/index.php" }
+    },
+    {
+      "name": "Sign up",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": { "type": "text/javascript", "exec": ["pm.collectionVariables.set('email', 'postman' + Date.now() + '@loop.local');"] }
+        },
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', function () { pm.response.to.have.status(200); });", "var body = pm.response.json();", "pm.test('ok', function () { pm.expect(body.ok).to.eql(true); });", "pm.collectionVariables.set('token', body.token);"] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"Postman Provider\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"role\": \"provider\"\n}" },
+        "url": "{{base}}/signup.php"
+      }
+    },
+    {
+      "name": "Log in",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', function () { pm.response.to.have.status(200); });", "var body = pm.response.json();", "pm.test('ok', function () { pm.expect(body.ok).to.eql(true); });", "pm.collectionVariables.set('token', body.token);"] }
+      }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}" },
+        "url": "{{base}}/login.php"
+      }
+    },
+    {
+      "name": "Profile",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', function () { pm.response.to.have.status(200); });", "pm.test('ok', function () { pm.expect(pm.response.json().ok).to.eql(true); });"] }
+      }],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{base}}/profile.php"
+      }
+    },
+    {
+      "name": "Update profile",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', function () { pm.response.to.have.status(200); });", "pm.test('ok', function () { pm.expect(pm.response.json().ok).to.eql(true); });"] }
+      }],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"photoUri\": \"https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=400\"\n}" },
+        "url": "{{base}}/profile.php"
+      }
+    },
+    {
+      "name": "Newsfeed",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', function () { pm.response.to.have.status(200); });", "pm.test('ok', function () { pm.expect(pm.response.json().ok).to.eql(true); });"] }
+      }],
+      "request": { "method": "GET", "header": [], "url": "{{base}}/newsfeed.php" }
+    },
+    {
+      "name": "Create post",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', function () { pm.response.to.have.status(200); });", "var body = pm.response.json();", "pm.test('ok', function () { pm.expect(body.ok).to.eql(true); });", "pm.collectionVariables.set('postId', body.post.id);"] }
+      }],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"title\": \"Postman guitar class\",\n  \"description\": \"A class created by the Postman collection.\",\n  \"category\": \"Music\",\n  \"ageMin\": 13,\n  \"ageMax\": 19,\n  \"schedule\": \"Saturday morning\",\n  \"price\": \"20000\",\n  \"currency\": \"MMK\",\n  \"isFree\": false,\n  \"primaryPhone\": \"09123456789\"\n}" },
+        "url": "{{base}}/post_create.php"
+      }
+    },
+    {
+      "name": "Upgrade package",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', function () { pm.response.to.have.status(200); });", "pm.test('ok', function () { pm.expect(pm.response.json().ok).to.eql(true); });"] }
+      }],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"listingId\": \"{{postId}}\",\n  \"packageId\": \"basic\"\n}" },
+        "url": "{{base}}/upgrade_package.php"
+      }
+    },
+    {
+      "name": "Delete post",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', function () { pm.response.to.have.status(200); });", "pm.test('ok', function () { pm.expect(pm.response.json().ok).to.eql(true); });"] }
+      }],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"id\": \"{{postId}}\"\n}" },
+        "url": "{{base}}/post_delete.php"
+      }
+    }
+  ]
+}

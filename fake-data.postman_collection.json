@@ -1,0 +1,122 @@
+{
+  "info": {
+    "name": "teen-BE fake data",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base", "value": "http://localhost/teen-BE" },
+    { "key": "email", "value": "" },
+    { "key": "password", "value": "fakePass1" },
+    { "key": "token", "value": "" },
+    { "key": "postId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Setup sign up",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": { "type": "text/javascript", "exec": ["pm.collectionVariables.set('email', 'fake.provider.' + Date.now() + '@example.com');"] }
+        },
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', function () { pm.response.to.have.status(200); });", "pm.collectionVariables.set('token', pm.response.json().token);"] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"Fake Provider\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"role\": \"provider\"\n}" },
+        "url": "{{base}}/signup.php"
+      }
+    },
+    {
+      "name": "Setup create post",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', function () { pm.response.to.have.status(200); });", "pm.collectionVariables.set('postId', pm.response.json().post.id);"] }
+      }],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"title\": \"Fake Evening Dance\",\n  \"description\": \"Fake class used only to test upgrade and delete.\",\n  \"category\": \"Dance\",\n  \"ageMin\": 13,\n  \"ageMax\": 18,\n  \"schedule\": \"Fake day · 7:00 PM\",\n  \"price\": \"15000\",\n  \"currency\": \"MMK\",\n  \"isFree\": false,\n  \"primaryPhone\": \"09111000111\",\n  \"secondaryPhone\": \"09222000222\"\n}" },
+        "url": "{{base}}/post_create.php"
+      }
+    },
+    {
+      "name": "Profile read",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', function () { pm.response.to.have.status(200); });", "var user = pm.response.json().user;", "pm.test('fake profile', function () { pm.expect(user.name).to.eql('Fake Provider'); pm.expect(user.email).to.eql(pm.collectionVariables.get('email')); });", "console.log('profile ' + user.name + ' ' + user.email);"] }
+      }],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{base}}/profile.php"
+      }
+    },
+    {
+      "name": "Profile update",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', function () { pm.response.to.have.status(200); });", "var body = pm.response.json();", "pm.test('fake photo saved', function () { pm.expect(body.user.photoUri).to.eql('https://example.com/fake-photo.jpg'); });", "console.log(body.message);"] }
+      }],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"photoUri\": \"https://example.com/fake-photo.jpg\",\n  \"currentPassword\": \"fakePass1\",\n  \"nextPassword\": \"fakePass2\"\n}" },
+        "url": "{{base}}/profile.php"
+      }
+    },
+    {
+      "name": "Newsfeed",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', function () { pm.response.to.have.status(200); });", "var body = pm.response.json();", "pm.test('fake search hit', function () { pm.expect(body.category).to.eql('Dance'); pm.expect(body.count).to.be.at.least(1); pm.expect(body.feed[0].title).to.eql('Fake Evening Dance'); });", "console.log('newsfeed count ' + body.count + ' first ' + body.feed[0].title);"] }
+      }],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/newsfeed.php?category=Dance&q=Fake&debug=1"
+      }
+    },
+    {
+      "name": "Upgrade package",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', function () { pm.response.to.have.status(200); });", "var body = pm.response.json();", "pm.test('fake boost applied', function () { pm.expect(body.package.id).to.eql('pro'); pm.expect(body.post.featured).to.eql(true); pm.expect(body.post.id).to.eql(pm.collectionVariables.get('postId')); });", "console.log('upgrade ' + body.package.name + ' $' + body.package.price + ' post ' + body.post.id);"] }
+      }],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"listingId\": \"{{postId}}\",\n  \"packageId\": \"pro\"\n}" },
+        "url": "{{base}}/upgrade_package.php"
+      }
+    },
+    {
+      "name": "Delete post",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', function () { pm.response.to.have.status(200); });", "var body = pm.response.json();", "pm.test('fake post deleted', function () { pm.expect(body.deletedId).to.eql(pm.collectionVariables.get('postId')); pm.expect(body.title).to.eql('Fake Evening Dance'); });", "console.log('deleted ' + body.deletedId + ' ' + body.title);"] }
+      }],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"id\": \"{{postId}}\"\n}" },
+        "url": "{{base}}/post_delete.php"
+      }
+    }
+  ]
+}
