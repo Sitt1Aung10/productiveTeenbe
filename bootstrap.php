@@ -347,15 +347,87 @@ function user_resource(array $row): array
     ];
 }
 
+function auth_redis_connection(): ?\Redis
+{
+    static $connection = false;
+    if ($connection instanceof \Redis) {
+        return $connection;
+    }
+    if ($connection === null) {
+        return null;
+    }
+
+    $connection = null;
+    if (!class_exists(\Redis::class)) {
+        return null;
+    }
+
+    try {
+        $client = new \Redis();
+        if (!$client->connect(REDIS_HOST, REDIS_PORT, REDIS_CONNECT_TIMEOUT)) {
+            return null;
+        }
+        if (REDIS_PASSWORD !== '' && !$client->auth(REDIS_PASSWORD)) {
+            $client->close();
+            return null;
+        }
+        if (REDIS_DATABASE !== 0 && !$client->select(REDIS_DATABASE)) {
+            $client->close();
+            return null;
+        }
+        $connection = $client;
+        return $connection;
+    } catch (Throwable) {
+        return null;
+    }
+}
+
+function auth_token_cache_key(string $tokenHash): string
+{
+    return REDIS_AUTH_TOKEN_PREFIX . $tokenHash;
+}
+
+function cache_auth_token(string $tokenHash, int $userId, int $ttlSeconds): void
+{
+    $redis = auth_redis_connection();
+    if (!$redis instanceof \Redis || $ttlSeconds <= 0) {
+        return;
+    }
+
+    try {
+        $redis->setex(auth_token_cache_key($tokenHash), $ttlSeconds, (string) $userId);
+    } catch (Throwable) {
+        // Redis failures leave the MySQL-backed token expiry path available.
+    }
+}
+
+function cached_auth_user_id(string $tokenHash): ?int
+{
+    $redis = auth_redis_connection();
+    if (!$redis instanceof \Redis) {
+        return null;
+    }
+
+    try {
+        $value = $redis->get(auth_token_cache_key($tokenHash));
+    } catch (Throwable) {
+        return null;
+    }
+
+    return is_string($value) && ctype_digit($value) ? (int) $value : null;
+}
+
 function issue_token(int $userId): string
 {
     $token = bin2hex(random_bytes(32));
-    $days = TOKEN_TTL_DAYS;
+    $tokenHash = hash('sha256', $token);
+    $ttlSeconds = TOKEN_TTL_SECONDS;
     $statement = db()->prepare(
         "INSERT INTO auth_tokens (user_id, token_hash, expires_at)
-         VALUES (?, ?, DATE_ADD(NOW(), INTERVAL {$days} DAY))"
+         VALUES (?, ?, DATE_ADD(NOW(), INTERVAL {$ttlSeconds} SECOND))"
     );
-    $statement->execute([$userId, hash('sha256', $token)]);
+    $statement->execute([$userId, $tokenHash]);
+    cache_auth_token($tokenHash, $userId, $ttlSeconds);
     return $token;
 }
 
@@ -365,16 +437,38 @@ function current_user(): ?array
     if ($token === null) {
         return null;
     }
+
+    $tokenHash = hash('sha256', $token);
+    $cachedUserId = cached_auth_user_id($tokenHash);
+    if ($cachedUserId !== null) {
+        $statement = db()->prepare(
+            'SELECT id, name, email, role, photo_uri, verified, banned_until, password_hash
+             FROM users WHERE id = ? LIMIT 1'
+        );
+        $statement->execute([$cachedUserId]);
+        $user = $statement->fetch();
+        if ($user !== false) {
+            return $user;
+        }
+    }
+
     $statement = db()->prepare(
-        'SELECT u.id, u.name, u.email, u.role, u.photo_uri, u.verified, u.banned_until, u.password_hash
+        'SELECT u.id, u.name, u.email, u.role, u.photo_uri, u.verified, u.banned_until, u.password_hash,
+                GREATEST(TIMESTAMPDIFF(SECOND, NOW(), t.expires_at), 0) AS token_ttl_seconds
          FROM auth_tokens t
          INNER JOIN users u ON u.id = t.user_id
          WHERE t.token_hash = ? AND t.expires_at > NOW()
          LIMIT 1'
     );
-    $statement->execute([hash('sha256', $token)]);
+    $statement->execute([$tokenHash]);
     $user = $statement->fetch();
-    return $user === false ? null : $user;
+    if ($user === false) {
+        return null;
+    }
+
+    cache_auth_token($tokenHash, (int) $user['id'], (int) $user['token_ttl_seconds']);
+    unset($user['token_ttl_seconds']);
+    return $user;
 }
 
 function require_user(): array
@@ -414,7 +508,7 @@ function boost_is_live(array $row): bool
 
 const POST_SELECT = 'SELECT p.id, p.user_id, p.title, p.description, p.category, p.image,
         p.gives_certification, p.class_mode,
-        p.location, p.distance_miles, p.rating, p.review_count, p.price, p.currency, p.is_free,
+        p.location, p.distance_miles, p.rating, p.review_count, p.view_count, p.share_count, p.save_count, p.price, p.currency, p.is_free,
         p.age_min, p.age_max, p.schedule, p.primary_phone, p.secondary_phone, p.featured,
         p.boost_package_id, p.boost_ends_at, p.created_at, p.region_id, p.state_id,
         u.name AS provider_name, u.verified AS provider_verified, u.banned_until AS provider_banned_until,
@@ -468,6 +562,9 @@ function post_resource(array $row, ?float $score = null): array
         'distanceMiles' => (float) $row['distance_miles'],
         'rating' => (float) $row['rating'],
         'reviewCount' => (int) $row['review_count'],
+        'viewCount' => (int) ($row['view_count'] ?? 0),
+        'shareCount' => (int) ($row['share_count'] ?? 0),
+        'saveCount' => (int) ($row['save_count'] ?? 0),
         'price' => $price,
         'currency' => $row['currency'],
         'isFree' => (bool) $row['is_free'] || $price === 0.0,

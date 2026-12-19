@@ -90,6 +90,9 @@ CREATE TABLE IF NOT EXISTS posts (
     distance_miles DECIMAL(5, 2) NOT NULL DEFAULT 0.50,
     rating DECIMAL(3, 2) NOT NULL DEFAULT 0.00,
     review_count INT UNSIGNED NOT NULL DEFAULT 0,
+    view_count INT UNSIGNED NOT NULL DEFAULT 0,
+    share_count INT UNSIGNED NOT NULL DEFAULT 0,
+    save_count INT UNSIGNED NOT NULL DEFAULT 0,
     price DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
     currency ENUM('MMK', 'USD') NOT NULL DEFAULT 'MMK',
     is_free TINYINT(1) NOT NULL DEFAULT 0,
@@ -115,6 +118,41 @@ CREATE TABLE IF NOT EXISTS posts (
     CONSTRAINT fk_posts_package FOREIGN KEY (boost_package_id) REFERENCES packages (id) ON DELETE SET NULL,
     CONSTRAINT fk_posts_region FOREIGN KEY (region_id) REFERENCES regions (id) ON DELETE RESTRICT,
     CONSTRAINT fk_posts_state FOREIGN KEY (state_id) REFERENCES states (id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS post_saves (
+    user_id BIGINT UNSIGNED NOT NULL,
+    post_id BIGINT UNSIGNED NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, post_id),
+    KEY idx_post_saves_post (post_id),
+    CONSTRAINT fk_post_saves_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_post_saves_post FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS post_engagements (
+    user_id BIGINT UNSIGNED NOT NULL,
+    post_id BIGINT UNSIGNED NOT NULL,
+    kind ENUM('click', 'share') NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, post_id, kind),
+    CONSTRAINT fk_post_engagements_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_post_engagements_post FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS post_reviews (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id BIGINT UNSIGNED NOT NULL,
+    post_id BIGINT UNSIGNED NOT NULL,
+    rating TINYINT UNSIGNED NOT NULL,
+    comment VARCHAR(1000) NOT NULL DEFAULT '',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_post_reviews_user_post (user_id, post_id),
+    KEY idx_post_reviews_post (post_id),
+    CONSTRAINT fk_post_reviews_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_post_reviews_post FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS post_images (
@@ -160,9 +198,9 @@ CREATE TABLE IF NOT EXISTS post_upgrades (
 
 INSERT INTO packages (id, name, price_usd, duration_days, description, color, rank_weight, features)
 VALUES
-    ('basic', 'အခြေခံ', 5.00, 3, 'အနီးအနားတွင် မြင်သာစေပါ', '#6C63FF', 1000, JSON_ARRAY('ဒေသတွင်းစာမျက်နှာတွင် ဖော်ပြခြင်း', '၃ ရက်ကြော်ငြာ')),
-    ('pro', 'ပရို', 15.00, 7, 'ကျောင်းသားများ ပိုမိုရောက်ရှိပါ', '#FF8A4C', 2000, JSON_ARRAY('ဦးစားပေးဖော်ပြခြင်း', '၇ ရက်ကြော်ငြာ', 'မြှင့်တင်ထားကြောင်း တံဆိပ်')),
-    ('local-hero', 'ဒေသတွင်း အထူး', 30.00, 14, 'သင့်ပတ်ဝန်းကျင်တွင် ထင်ရှားပါ', '#12A889', 3000, JSON_ARRAY('ထိပ်ဆုံးတွင် ဖော်ပြခြင်း', '၁၄ ရက်ကြော်ငြာ', 'အထူးဖော်ပြ တံဆိပ်'))
+    ('basic', 'အခြေခံ', 5.00, 3, 'ဖိဒ်အဆင့်မြှင့်တင်မှု အမှတ် +1,500', '#6C63FF', 1500, JSON_ARRAY('+1,500 ranking points', '3 days')),
+    ('pro', 'ပရို', 15.00, 7, 'ဖိဒ်အဆင့်မြှင့်တင်မှု အမှတ် +4,500', '#FF8A4C', 4500, JSON_ARRAY('+4,500 ranking points', '7 days')),
+    ('local-hero', 'ဒေသတွင်း အထူး', 30.00, 14, 'ဖိဒ်အဆင့်မြှင့်တင်မှု အမှတ် +9,000', '#12A889', 9000, JSON_ARRAY('+9,000 ranking points', '14 days'))
 ON DUPLICATE KEY UPDATE
     name = VALUES(name),
     price_usd = VALUES(price_usd),

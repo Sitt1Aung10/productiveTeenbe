@@ -9,6 +9,10 @@ const PROXIMITY_MAX = 60.0;
 const PROXIMITY_PER_MILE = 12.0;
 const QUALITY_MAX = 50.0;
 const QUALITY_FACTOR = 2.2;
+const VIEW_POINTS = 3.0;
+const SHARE_POINTS = 1.0;
+const SAVE_POINTS = 1.0;
+const REVIEW_POINTS = 1.0;
 const FRESHNESS_MAX = 40.0;
 const FRESHNESS_DAYS = 30.0;
 const SEARCH_TITLE = 30.0;
@@ -58,6 +62,7 @@ function canonical_category(string $category): ?string
  * Classes in the same tier are ordered by:
  * proximity (closer Yangon classes score higher, max 60),
  * quality (rating, trusted more when there are more reviews, max 50),
+ * engagement (3 per view, 1 per share, 1 per save, 1 per review),
  * freshness (new posts fade to zero across 30 days, max 40),
  * search (title, then provider, then category, only to reorder matches).
  *
@@ -107,17 +112,31 @@ function score_parts(array $row, string $query): array
     $reviews = max(0, (int) $row['review_count']);
     $quality = round(min(QUALITY_MAX, $rating * log(1 + $reviews) * QUALITY_FACTOR), 2);
 
+    $views = max(0, (int) ($row['view_count'] ?? 0));
+    $shares = max(0, (int) ($row['share_count'] ?? 0));
+    $saves = max(0, (int) ($row['save_count'] ?? 0));
+    $viewPoints = $views * VIEW_POINTS;
+    $sharePoints = $shares * SHARE_POINTS;
+    $savePoints = $saves * SAVE_POINTS;
+    $reviewPoints = $reviews * REVIEW_POINTS;
+    $engagement = round($viewPoints + $sharePoints + $savePoints + $reviewPoints, 2);
+
     $createdAt = strtotime((string) $row['created_at']) ?: time();
     $ageDays = max(0, (time() - $createdAt) / 86400);
     $freshness = round(max(0, FRESHNESS_MAX * (1 - min($ageDays, FRESHNESS_DAYS) / FRESHNESS_DAYS)), 2);
 
     $search = search_bonus($row, $query);
-    $total = round($upgrade + $proximity + $quality + $freshness + $search, 2);
+    $total = round($upgrade + $proximity + $quality + $engagement + $freshness + $search, 2);
 
     return [
         'upgrade' => $upgrade,
         'proximity' => $proximity,
         'quality' => $quality,
+        'engagement' => $engagement,
+        'viewPoints' => $viewPoints,
+        'sharePoints' => $sharePoints,
+        'savePoints' => $savePoints,
+        'reviewPoints' => $reviewPoints,
         'freshness' => $freshness,
         'search' => $search,
         'total' => $total,
